@@ -184,30 +184,50 @@ async function submit() {
 
   els.submit.disabled = true;
   els.progress.classList.remove('hidden');
+  const total = pending.length;
   let saved = 0;
+  let warnToAttach = warnings; // Warnungen genau einmal (an den ersten gespeicherten Datensatz) haengen
 
-  for (let b = 0; b < pending.length; b += CHUNK) {
-    const batch = pending.slice(b, b + CHUNK);
+  const insertItems = async (items) => {
     const row = {
       mitarbeiter: name, event_id: eventId, event_name: ev.name,
-      anzahl: batch.length,
-      fotos: batch.map(p => p.dataUrl),
-      foto_hashes: batch.map(p => p.hash || ''),
-      foto_meta: batch.map(p => ({ gps: p.gps || null, timestamp: p.timestamp || null })),
-      warnings: b === 0 ? warnings : [],
+      anzahl: items.length,
+      fotos: items.map(p => p.dataUrl),
+      foto_hashes: items.map(p => p.hash || ''),
+      foto_meta: items.map(p => ({ gps: p.gps || null, timestamp: p.timestamp || null })),
+      warnings: warnToAttach,
       zeit,
     };
     const { error } = await supabase.from('einreichungen').insert(row);
-    if (!error) saved += batch.length;
-    else console.error('Batch-Fehler:', error);
-    els.bar.style.width = Math.round(Math.min(b + CHUNK, pending.length) / pending.length * 100) + '%';
+    if (error) { console.warn('Insert-Fehler:', error.message); return false; }
+    warnToAttach = [];
+    return true;
+  };
+
+  for (let b = 0; b < pending.length; b += CHUNK) {
+    const batch = pending.slice(b, b + CHUNK);
+    if (await insertItems(batch)) {
+      saved += batch.length;
+    } else {
+      // Paket zu gross/fehlgeschlagen -> Foto fuer Foto einzeln speichern
+      for (const p of batch) {
+        if (await insertItems([p])) saved += 1;
+      }
+    }
+    els.bar.style.width = Math.round(Math.min(b + CHUNK, total) / total * 100) + '%';
   }
 
   els.submit.disabled = false;
   els.progress.classList.add('hidden');
   els.bar.style.width = '0%';
 
-  if (!saved) return showErr('❌ Fehler beim Speichern. Bitte erneut versuchen.');
+  if (!saved) return showErr('❌ Fehler beim Speichern. Bitte Internetverbindung prüfen und erneut versuchen.');
+
+  if (saved < total) {
+    els.ok.innerHTML = `⚠ ${saved} von ${total} Fotos gespeichert.<br><strong>${escapeHtml(name)}</strong> · ${escapeHtml(ev.name)}<br>Bitte die fehlenden ${total - saved} Foto(s) nochmal hochladen.`;
+    els.ok.classList.remove('hidden');
+    return;
+  }
 
   els.ok.innerHTML = `✅ Erfolgreich eingereicht!<br><strong>${escapeHtml(name)}</strong> · ${escapeHtml(ev.name)} · ${saved} Foto${saved !== 1 ? 's' : ''}`;
   els.ok.classList.remove('hidden');

@@ -13,8 +13,9 @@ export const supabase = createClient(SB_URL, ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'plakattrack-auth' }
 });
 
-// Maximale Anzahl Fotos pro Datenbank-Eintrag (wie in der Alt-Version)
-export const CHUNK = 20;
+// Maximale Anzahl Fotos pro Daten-Paket beim Hochladen.
+// Kleiner = kleinere Pakete = zuverlaessiger bei vielen/grossen Fotos.
+export const CHUNK = 6;
 
 // Kleine Helfer fuer DOM-Zugriff
 export const $  = (sel, root = document) => root.querySelector(sel);
