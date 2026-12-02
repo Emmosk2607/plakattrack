@@ -216,8 +216,12 @@ async function openFotos(ids, title, warnings = []) {
   openModal('#modal-fotos');
   $('#fotos-title').textContent = title || 'Fotos';
   const gal = $('#fotos-gallery');
-  const warnHtml = (warnings && warnings.length)
-    ? `<div class="msg msg--info" style="grid-column:1/-1;margin:0 0 4px">⚠ ${warnings.map(escapeHtml).join(' · ')}</div>`
+  const hasWarn = warnings && warnings.length;
+  const warnHtml = hasWarn
+    ? `<div class="msg msg--info" style="grid-column:1/-1;margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="flex:1;min-width:160px">⚠ ${warnings.map(escapeHtml).join(' · ')}</span>
+        <button class="btn btn--sm btn--danger" id="warn-clear-btn">Warnung entfernen</button>
+      </div>`
     : '';
   gal.innerHTML = warnHtml + '<p class="muted" style="grid-column:1/-1">Lade Fotos …</p>';
   const { data } = await supabase.from('einreichungen').select('fotos,foto_meta').in('id', ids);
@@ -228,6 +232,20 @@ async function openFotos(ids, title, warnings = []) {
     const img = `<img loading="lazy" src="${im.src}" alt="">`;
     return link ? `<a href="${link}" target="_blank" rel="noopener" title="Auf Karte zeigen">${img}</a>` : `<a>${img}</a>`;
   }).join('') : '<p class="muted" style="grid-column:1/-1">Keine Fotos.</p>');
+  if (hasWarn) {
+    const btn = $('#warn-clear-btn');
+    if (btn) btn.addEventListener('click', () => clearWarnings(ids));
+  }
+}
+
+// Warnung(en) einer Einreichung entfernen (setzt warnings = [])
+async function clearWarnings(ids) {
+  if (!confirm('Warnung für diese Einreichung wirklich entfernen?')) return;
+  const { error } = await supabase.from('einreichungen').update({ warnings: [] }).in('id', ids);
+  if (error) return toast('Warnung entfernen fehlgeschlagen', 'error');
+  toast('Warnung entfernt', 'success');
+  closeModal('#modal-fotos');
+  loadAll();
 }
 
 async function delEinr(ids) {
