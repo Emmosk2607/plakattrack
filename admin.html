@@ -24,6 +24,7 @@
     <span class="app-header__spacer"></span>
     <button class="btn btn--sm btn--ghost" id="theme-btn" title="Hell/Dunkel">🌓</button>
     <a class="btn btn--sm" href="index.html">Einreichen</a>
+    <button class="btn btn--sm hidden" id="pwchange-btn">Passwort ändern</button>
     <button class="btn btn--sm hidden" id="logout-btn">Abmelden</button>
   </div>
 </header>
@@ -41,9 +42,23 @@
       <button class="btn btn--primary btn--block" id="login-btn">Anmelden</button>
       <div class="flex mt" style="justify-content:center">
         <button class="btn btn--ghost btn--sm" id="signup-btn">Konto anlegen</button>
+        <button class="btn btn--ghost btn--sm" id="forgot-btn">Passwort vergessen?</button>
         <button class="btn btn--ghost btn--sm" id="resend-btn">Bestätigung erneut senden</button>
       </div>
       <p class="muted center mt" style="font-size:12px">Hinweis: Nach dem Anlegen bekommst du eine Bestätigungs-E-Mail. Erst nach dem Klick darin ist der Login möglich.</p>
+    </div>
+  </section>
+
+  <!-- NEUES PASSWORT SETZEN (Reset-Link oder „Passwort ändern") -->
+  <section id="pwset-view" class="hidden">
+    <div class="card" style="max-width:440px;margin:40px auto">
+      <h2>Neues Passwort setzen</h2>
+      <p class="sub">Gib dein neues Passwort ein (mindestens 6 Zeichen).</p>
+      <label class="field"><span class="field__label">Neues Passwort</span><input type="password" id="pwset-input" autocomplete="new-password"></label>
+      <div class="msg msg--error hidden" id="pwset-err"></div>
+      <div class="msg msg--success hidden" id="pwset-ok"></div>
+      <button class="btn btn--primary btn--block" id="pwset-btn">Passwort speichern</button>
+      <button class="btn btn--ghost btn--sm btn--block mt" id="pwset-cancel">Abbrechen</button>
     </div>
   </section>
 
@@ -188,7 +203,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script type="module" src="assets/js/admin.js?v=4"></script>
+<script type="module" src="assets/js/admin.js?v=5"></script>
 <script>
   (function () {
     const root = document.documentElement;

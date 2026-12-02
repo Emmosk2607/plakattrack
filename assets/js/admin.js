@@ -18,16 +18,55 @@ function fmtDate(ts, fallback) {
 }
 
 /* ---------- AUTH ---------- */
-const loginView = $('#login-view'), adminView = $('#admin-view');
+const loginView = $('#login-view'), adminView = $('#admin-view'), pwsetView = $('#pwset-view');
 const loginErr = $('#login-err'), loginInfo = $('#login-info');
+const pwsetErr = $('#pwset-err'), pwsetOk = $('#pwset-ok');
+let recoveryMode = false;
+// Ankunft über Reset-Link erkennen (dann direkt „neues Passwort setzen")
+if (location.hash.includes('type=recovery')) recoveryMode = true;
 
-function setLoggedIn(on) {
-  loginView.classList.toggle('hidden', on);
-  adminView.classList.toggle('hidden', !on);
-  $('#logout-btn').classList.toggle('hidden', !on);
+function showView(name) {
+  loginView.classList.toggle('hidden', name !== 'login');
+  adminView.classList.toggle('hidden', name !== 'admin');
+  pwsetView.classList.toggle('hidden', name !== 'pwset');
+  $('#logout-btn').classList.toggle('hidden', name !== 'admin');
+  $('#pwchange-btn').classList.toggle('hidden', name !== 'admin');
 }
+function setLoggedIn(on) { showView(on ? 'admin' : 'login'); }
 function authMsg(el, msg) { el.textContent = msg; el.classList.remove('hidden'); }
 function authClear() { loginErr.classList.add('hidden'); loginInfo.classList.add('hidden'); }
+
+function openPwSet() {
+  pwsetErr.classList.add('hidden'); pwsetOk.classList.add('hidden');
+  $('#pwset-input').value = '';
+  showView('pwset');
+}
+
+// Passwort vergessen -> Reset-Mail
+$('#forgot-btn').addEventListener('click', async () => {
+  authClear();
+  const email = $('#login-email').value.trim();
+  if (!email) return authMsg(loginErr, 'Bitte zuerst deine E-Mail oben eingeben, dann auf „Passwort vergessen?" klicken.');
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0].split('?')[0] });
+  authMsg(error ? loginErr : loginInfo, error
+    ? ('Fehler: ' + error.message)
+    : '✉️ Reset-Mail an ' + email + ' gesendet. Öffne den Link darin (auch Spam prüfen) — danach kannst du hier ein neues Passwort setzen.');
+});
+
+// Passwort ändern (eingeloggt)
+$('#pwchange-btn').addEventListener('click', () => { recoveryMode = false; openPwSet(); });
+$('#pwset-cancel').addEventListener('click', () => { showView(recoveryMode ? 'login' : 'admin'); });
+
+$('#pwset-btn').addEventListener('click', async () => {
+  pwsetErr.classList.add('hidden'); pwsetOk.classList.add('hidden');
+  const pw = $('#pwset-input').value;
+  if (pw.length < 6) return authMsg(pwsetErr, 'Mindestens 6 Zeichen.');
+  const { error } = await supabase.auth.updateUser({ password: pw });
+  if (error) return authMsg(pwsetErr, 'Fehler: ' + error.message);
+  authMsg(pwsetOk, '✅ Passwort geändert. Du wirst angemeldet …');
+  recoveryMode = false;
+  setTimeout(() => { setLoggedIn(true); loadAll(); }, 1200);
+});
 
 $('#login-btn').addEventListener('click', async () => {
   authClear();
@@ -60,11 +99,14 @@ $('#resend-btn').addEventListener('click', async () => {
 
 $('#logout-btn').addEventListener('click', async () => { await supabase.auth.signOut(); });
 
-supabase.auth.onAuthStateChange((_e, session) => {
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') { recoveryMode = true; openPwSet(); return; }
+  if (recoveryMode) return; // im Passwort-Setzen-Modus bleiben
   if (session) { setLoggedIn(true); loadAll(); }
   else setLoggedIn(false);
 });
 supabase.auth.getSession().then(({ data }) => {
+  if (recoveryMode) { openPwSet(); return; }
   if (data.session) { setLoggedIn(true); loadAll(); } else setLoggedIn(false);
 });
 
